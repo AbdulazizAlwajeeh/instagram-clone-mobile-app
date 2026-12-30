@@ -254,9 +254,9 @@ void _initProfile() {
 
 void _initFeed() {
   serviceLocator
-    // 1. Data Source: Injects the global SupabaseClient
+    // 1. Data Source: Injects the global DioClient
     ..registerFactory<FeedRemoteDataSource>(
-      () => FeedRemoteDataSourceImpl(serviceLocator<SupabaseClient>()),
+      () => FeedRemoteDataSourceImpl(serviceLocator<DioClient>()),
     )
     // 2. Repository: Injects the FeedRemoteDataSource we just registered above
     ..registerFactory<FeedRepository>(
@@ -280,9 +280,12 @@ void _initFeed() {
 
 void _initCreatePost() {
   serviceLocator
-    // 1. Data Source: Injects the global SupabaseClient instance
+    // 1. Data Source: Injects the global DioClient instance
     ..registerFactory<CreatePostRemoteDataSource>(
-      () => CreatePostRemoteDataSourceImpl(serviceLocator<SupabaseClient>()),
+      () => CreatePostRemoteDataSourceImpl(
+        serviceLocator<DioClient>(),
+        serviceLocator<OciStorage>(),
+      ),
     )
     // 2. Repository: Injects the abstract Data Source interface registered above
     ..registerFactory<CreatePostRepository>(
@@ -304,7 +307,7 @@ void _initCreatePost() {
 void _initPostDetail() {
   // 1. Remote Data Source Factory
   serviceLocator.registerFactory<PostDetailRemoteDataSource>(
-    () => PostDetailRemoteDataSourceImpl(serviceLocator<SupabaseClient>()),
+    () => PostDetailRemoteDataSourceImpl(serviceLocator<DioClient>()),
   );
 
   // 2. Repository Implementation Factory
@@ -347,7 +350,7 @@ void _initPostDetail() {
 void _initExplore() {
   // 1. Remote Data Source Factory
   serviceLocator.registerFactory<ExploreRemoteDataSource>(
-    () => ExploreRemoteDataSourceImpl(serviceLocator<SupabaseClient>()),
+    () => ExploreRemoteDataSourceImpl(serviceLocator<DioClient>()),
   );
 
   // 2. Repository Implementation Factory

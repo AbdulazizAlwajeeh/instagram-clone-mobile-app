@@ -3,7 +3,7 @@ import '../../domain/entities/comment.dart';
 /// Data model representing a user comment within the data layer.
 ///
 /// Extends the core [Comment] domain entity to provide serialization capabilities
-/// (JSON parsing and formatting) required for Supabase operations.
+/// (JSON parsing and formatting) required for NestJS API operations.
 class CommentModel extends Comment {
   /// Creates an immutable instance of [CommentModel].
   const CommentModel({
@@ -16,23 +16,25 @@ class CommentModel extends Comment {
     required super.createdAt,
   });
 
-  /// Factory constructor to cleanly convert Supabase JSON maps into a structural
+  /// Factory constructor to cleanly convert NestJS API JSON maps into a structural
   /// [CommentModel] instance.
   factory CommentModel.fromJson(Map<String, dynamic> json) {
+    final userMap = json['user'] as Map<String, dynamic>? ?? {};
+
     return CommentModel(
       id: json['id'] as String,
-      postId: json['post_id'] as String,
-      userId: json['user_id'] as String,
-      username: json['username'] as String,
-      avatarUrl: json['avatar_url'] as String? ?? '',
+      postId: json['post_id'] as String? ?? '',
+      userId: userMap['id'] as String,
+      username: userMap['username'] as String,
+      avatarUrl: userMap['avatarUrl'] as String? ?? '',
       // Fallback for safety
       text: json['message'] as String,
-      createdAt: json['created_at'] as String,
+      createdAt: json['createdAt'] as String,
     );
   }
 
   /// Serialization method to format the [CommentModel] parameters back into
-  /// relational JSON fields suitable for Supabase insertion.
+  /// relational JSON fields suitable for NestJS API requests.
   Map<String, dynamic> toJson() {
     return {
       'id': id,

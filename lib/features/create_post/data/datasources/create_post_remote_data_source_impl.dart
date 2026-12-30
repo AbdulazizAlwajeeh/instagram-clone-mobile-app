@@ -1,17 +1,18 @@
 import 'dart:io';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../../../core/error/exceptions.dart';
+import 'package:yemengram/core/network/dio_client.dart';
+import 'package:yemengram/core/storage/oci_storage.dart';
 import 'create_post_remote_data_source.dart';
 
-/// Implementation of [CreatePostRemoteDataSource] utilizing Supabase services.
+/// Implementation of [CreatePostRemoteDataSource] utilizing the NestJS backend API and OCI Storage.
 ///
-/// This class handles uploading binary media to Supabase Storage and storing
-/// the relational post records inside the Supabase Database.
+/// This class handles uploading binary media to OCI Object Storage and storing
+/// the post records via the NestJS REST API.
 class CreatePostRemoteDataSourceImpl implements CreatePostRemoteDataSource {
-  final SupabaseClient _supabaseClient;
+  final DioClient _dioClient;
+  final OciStorage _ociStorage;
 
-  /// Creates a new instance of [CreatePostRemoteDataSourceImpl] with a [SupabaseClient].
-  const CreatePostRemoteDataSourceImpl(this._supabaseClient);
+  /// Creates a new instance of [CreatePostRemoteDataSourceImpl] with a [DioClient] and [OciStorage].
+  const CreatePostRemoteDataSourceImpl(this._dioClient, this._ociStorage);
 
   @override
   Future<void> createPost({
@@ -19,38 +20,16 @@ class CreatePostRemoteDataSourceImpl implements CreatePostRemoteDataSource {
     required File mediaFile,
     required String authorId,
   }) async {
-    try {
-      // Convert file handle into raw binary bytes required for Supabase upload
-      final fileBytes = await mediaFile.readAsBytes();
+    // Upload the media file to the OCI 'posts' bucket and get its public URL
+    final String mediaUrl = await _ociStorage.uploadFile(
+      file: mediaFile,
+      bucketType: OciBucketType.posts,
+    );
 
-      // Combine microsecond timestamps and file hashes to prevent naming collisions
-      final String timestamp = DateTime.now().microsecondsSinceEpoch.toString();
-      final String uniqueId = mediaFile.path.hashCode.abs().toString();
-
-      // Organize files into distinct, user-specific directory folders
-      final String storagePath = '$authorId/${timestamp}_$uniqueId.jpg';
-
-      // Push raw asset binary stream straight to your secure storage bucket
-      await _supabaseClient.storage
-          .from('post-media')
-          .uploadBinary(storagePath, fileBytes);
-
-      // Extract the remote edge link used to populate the database column
-      final String publicMediaUrl = _supabaseClient.storage
-          .from('post-media')
-          .getPublicUrl(storagePath);
-
-      // Forming a payload with the necessary fields
-      final payload = {
-        'user_id': authorId,
-        'caption': caption,
-        'media_url': publicMediaUrl,
-      };
-
-      // Inserting to the post to the table
-      await _supabaseClient.from('posts').insert(payload);
-    } catch (e) {
-      throw ServerException(e.toString());
-    }
+    // Create the post record in the backend with the returned URL
+    await _dioClient.instance.post(
+      '/posts',
+      data: {'caption': caption, 'mediaUrl': mediaUrl},
+    );
   }
 }

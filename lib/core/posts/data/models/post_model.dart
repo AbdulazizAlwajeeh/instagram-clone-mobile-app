@@ -5,7 +5,7 @@ import '../../domain/entities/post.dart';
 /// Data model representing a social media post within the data layer.
 ///
 /// Extends the core [Post] domain entity to provide serialization capabilities
-/// (JSON parsing and formatting) required for Supabase communications.
+/// (JSON parsing and formatting) required for NestJS API communications.
 class PostModel extends Post {
   /// Creates a immutable instance of [PostModel].
   const PostModel({
@@ -20,37 +20,23 @@ class PostModel extends Post {
     required super.reportedByMe,
   });
 
-  /// Factory constructor to convert a Supabase multi-table join JSON payload
+  /// Factory constructor to convert a NestJS API nested JSON payload
   /// into a structural [PostModel] instance.
   factory PostModel.fromJson(Map<String, dynamic> json) {
-    // Extract nested profile data from the relational query join.
-    final userData = json['profiles'] as Map<String, dynamic>? ?? const {};
-
-    // Safe evaluation of the nested likes join count array
-    final likesList = json['likes'] as List<dynamic>? ?? const [];
-    final bool userHasLiked =
-        likesList.isNotEmpty &&
-        likesList.first['count'] != null &&
-        likesList.first['count'] > 0;
-
-    // Safe evaluation: Handle the dynamic list returned by post_reports
-    final reportedList = json['reported_by_me'] as List<dynamic>? ?? const [];
-
-    // If the list is not empty, it means this specific user has a report record for this post
-    final bool userHasReported = reportedList.isNotEmpty;
-
     return PostModel(
       id: json['id'] as String,
-      author: AppUserModel.fromJson(userData),
+      author: AppUserModel.fromJson(
+        json['user'] as Map<String, dynamic>? ?? const {},
+      ),
       // Can be null if the user posts without a text body.
       caption: json['caption'] as String?,
-      mediaUrl: json['media_url'] as String,
-      likesCount: json['likes_count'] as int,
-      commentsCount: json['comments_count'] as int,
-      // Supabase returns timestamptz as an ISO 8601 string, so we parse it here
-      createdAt: DateTime.parse(json['created_at'] as String),
-      isLiked: userHasLiked,
-      reportedByMe: userHasReported,
+      mediaUrl: json['mediaUrl'] as String,
+      likesCount: json['likesCount'] as int,
+      commentsCount: json['commentsCount'] as int,
+      // The API returns timestamptz as an ISO 8601 string, so we parse it here
+      createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
+      isLiked: json['isLiked'] as bool,
+      reportedByMe: json['reportedByMe'] as bool,
     );
   }
 
@@ -74,7 +60,7 @@ class PostModel extends Post {
   }
 
   /// Serialization method to format the [PostModel] fields back into
-  /// a raw relational payload suitable for Supabase insertion or updates.
+  /// a raw relational payload suitable for NestJS API requests.
   Map<String, dynamic> toJson() {
     return {
       'id': id,
