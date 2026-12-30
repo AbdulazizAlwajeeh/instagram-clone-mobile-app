@@ -180,7 +180,11 @@ void _initAuth() {
   serviceLocator
     // Data Source
     ..registerFactory<AuthRemoteDataSource>(
-      () => AuthRemoteDataSourceImpl(serviceLocator<SupabaseClient>()),
+      () => AuthRemoteDataSourceImpl(
+        serviceLocator<DioClient>(),
+        serviceLocator<SessionStorage>(),
+        serviceLocator<TokenStorage>(),
+      ),
     )
     // Repository
     ..registerFactory<AuthRepository>(

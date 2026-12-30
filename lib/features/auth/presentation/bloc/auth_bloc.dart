@@ -98,18 +98,25 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
     final result = await _getCurrentUser(NoParams());
 
-    result.fold((failure) => emit(AuthFailure(failure)), (user) {
-      if (user == null) {
-        _currentUserCubit
-            .clearUser(); // Evicts stale user records if the session verification check returns empty.
-        emit(AuthInitial());
-      } else {
-        _currentUserCubit.updateUser(
-          user,
-        ); // Restores verified profile parameters safely back into runtime context lines.
-        emit(AuthSuccess(user));
-      }
-    });
+    await result.fold(
+      (failure) {
+        if (!emit.isDone) emit(AuthFailure(failure));
+      },
+      (user) {
+        if (user == null) {
+          _currentUserCubit
+              .clearUser(); // Evicts stale user records if the session verification check returns empty.
+          if (!emit.isDone) (AuthInitial());
+        } else {
+          _currentUserCubit.updateUser(
+            user,
+          ); // Restores verified profile parameters safely back into runtime context lines.
+
+          if (!emit.isDone) emit(AuthSuccess(user));
+          _registerDeviceToken(NoParams());
+        }
+      },
+    );
   }
 
   /// Triggers a complete network session tear-down and flushes locally active credentials matrices.

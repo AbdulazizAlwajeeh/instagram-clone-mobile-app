@@ -16,6 +16,11 @@ class UsernameAlreadyInUseFailure extends AuthFailure {
   const UsernameAlreadyInUseFailure() : super();
 }
 
+/// Returned when a user tries to login before verifying the email.
+class EmailNotConfirmedFailure extends AuthFailure {
+  const EmailNotConfirmedFailure() : super();
+}
+
 /// Returned when the password does not meet security requirements.
 class WeakPasswordFailure extends AuthFailure {
   const WeakPasswordFailure() : super();

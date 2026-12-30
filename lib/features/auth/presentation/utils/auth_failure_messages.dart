@@ -12,14 +12,14 @@ extension AuthFailureMessage on Failure {
       InvalidCredentialsFailure() =>
         context.l10n.invalidCredentialsErrorMessage,
 
-      EmailAlreadyInUseFailure() =>
-        context.l10n.emailAlreadyUsedErrorMessage,
+      EmailAlreadyInUseFailure() => context.l10n.emailAlreadyUsedErrorMessage,
 
       UsernameAlreadyInUseFailure() =>
         context.l10n.usernameAlreadyUsedErrorMessage,
 
-      WeakPasswordFailure() =>
-        'This password is too weak.',
+      EmailNotConfirmedFailure() => context.l10n.emailAlreadyUsedErrorMessage,
+
+      WeakPasswordFailure() => 'This password is too weak.',
 
       AuthNetworkFailure() =>
         'Connection timed out. Please check your internet and try again.',

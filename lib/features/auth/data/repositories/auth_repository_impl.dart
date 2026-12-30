@@ -1,5 +1,5 @@
+import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/app_user/domain/entities/app_user.dart';
@@ -34,10 +34,11 @@ class AuthRepositoryImpl implements AuthRepository {
       return right(
         userModel,
       ); // Packages success frames into functional right-hand channels.
-    } on AuthException catch (e) {
-      // Switch directly on Supabase error codes to return specific domain
+    } on DioException catch (e) {
+      // Switch directly on error codes to return specific domain
       // failures
-      switch (e.code) {
+      final errorCode = e.response!.data['errorCode'];
+      switch (errorCode) {
         case 'username_exists':
           return left(const UsernameAlreadyInUseFailure());
         case 'email_exists':
@@ -48,7 +49,7 @@ class AuthRepositoryImpl implements AuthRepository {
           return left(const AuthNetworkFailure());
         default:
           // Fallback to the generic concrete AuthFailure if the code doesn't match any specific case
-          return left(AuthFailure(e.message));
+          return left(AuthFailure(e.message!));
       }
     } catch (e) {
       // Catches unpredictable runtime processing blocks to isolate domain rules.
@@ -68,14 +69,17 @@ class AuthRepositoryImpl implements AuthRepository {
         password: password,
       );
       return right(userModel);
-    } on AuthException catch (e) {
-      switch (e.code) {
+    } on DioException catch (e) {
+      final errorCode = e.response!.data['errorCode'];
+      switch (errorCode) {
         case 'invalid_credentials':
           return left(const InvalidCredentialsFailure());
+        case 'email_not_confirmed':
+          return left(const EmailNotConfirmedFailure());
         case 'network_error':
           return left(const AuthNetworkFailure());
         default:
-          return left(AuthFailure(e.message));
+          return left(AuthFailure(e.message!));
       }
     } catch (e) {
       return left(ServerFailure(e.toString()));

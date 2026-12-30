@@ -13,7 +13,7 @@ class AppUserModel extends AppUser {
     super.avatarUrl,
   });
 
-  /// Factory constructor to convert raw Supabase database/auth maps into [AppUserModel].
+  /// Factory constructor to convert raw database/auth maps into [AppUserModel].
   ///
   /// Safeguards extraction loops by looking into top-tier keys or fallback metadata maps
   /// depending on whether the payload stems from a database query or authentication challenge.
@@ -26,7 +26,7 @@ class AppUserModel extends AppUser {
           json['user_metadata']?['username']
               as String? ?? // Safe fallback extraction route for Auth responses.
           '',
-      avatarUrl: json['avatar_url'] as String?,
+      avatarUrl: json['avatarUrl'] as String?,
     );
   }
 

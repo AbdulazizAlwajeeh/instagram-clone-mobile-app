@@ -1,18 +1,26 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:yemengram/core/network/dio_client.dart';
+import 'package:yemengram/core/storage/session_storage.dart';
+import 'package:yemengram/core/storage/token_storage.dart';
 import '../models/app_user_model.dart';
 import 'auth_remote_data_source.dart';
 import '../../../../core/error/exceptions.dart';
 
-/// Concrete integration engine executing remote data transactions against the Supabase backend.
+/// Concrete integration engine executing remote data transactions against the NestJS backend.
 ///
-/// Leverages the provided [SupabaseClient] tool suite to run specialized database functions (RPCs),
-/// administer active identity authentication loops, and query table records.
+/// Leverages the provided [DioClient] to communicate with REST API endpoints,
+/// administer active identity authentication loops, and manage user sessions.
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
-  /// The global active driver gateway leading directly into the Supabase ecosystem.
-  final SupabaseClient supabaseClient;
+  /// The global active HTTP client gateway leading directly into the NestJS API.
+  final DioClient _dioClient;
+  final SessionStorage sessionStorage;
+  final TokenStorage tokenStorage;
 
-  /// Creates a concrete remote data provider containing the operational [supabaseClient] handle.
-  const AuthRemoteDataSourceImpl(this.supabaseClient);
+  /// Creates a concrete remote data provider containing the operational [DioClient], [SessionStorage], and [TokenStorage] dependencies.
+  const AuthRemoteDataSourceImpl(
+    this._dioClient,
+    this.sessionStorage,
+    this.tokenStorage,
+  );
 
   @override
   Future<AppUserModel> signUpWithEmailPassword({
@@ -20,41 +28,12 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String password,
     required String username,
   }) async {
-    // 1. Call our dedicated RPC function to safely check availability without table access.
-    final bool isAvailable = await supabaseClient.rpc(
-      'check_username_available',
-      params: {'requested_username': username.trim()},
+    final response = await _dioClient.instance.post(
+      '/auth/signup',
+      data: {'username': username, 'email': email, 'password': password},
     );
 
-    if (!isAvailable) {
-      // Blocks registration routines early if username allocations conflict on database indexes.
-      throw const AuthException('', code:'username_exists');
-    }
-
-    // 2. Single atomic signup call. We pass the username into the raw metadata map.
-    final response = await supabaseClient.auth.signUp(
-      email: email,
-      password: password,
-      data: {'username': username},
-    );
-
-    if (response.user == null) {
-      // Enforces checking system-level confirmations to safeguard execution tracks.
-      throw const ServerException(
-        'Sign up failed: User payload returned null.',
-      );
-    }
-
-    // 3. CHECK FOR HIDDEN EMAIL COLLISION:
-    // If the response succeeds but the identities list is completely empty,
-    // Supabase is hiding a duplicate email registration attempt.
-    if (response.user!.identities != null &&
-        response.user!.identities!.isEmpty) {
-      throw const AuthException('',code:'email_exists');
-    }
-
-    // 4. Return the mapped user model if everything passes safely.
-    return AppUserModel.fromJson(response.user!.toJson());
+    return AppUserModel.fromJson(response.data);
   }
 
   @override
@@ -62,63 +41,35 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String email,
     required String password,
   }) async {
-    // Dispatches baseline authorization requests down to Supabase network adapters.
-    final response = await supabaseClient.auth.signInWithPassword(
-      email: email,
-      password: password,
+    final response = await _dioClient.instance.post(
+      '/auth/login',
+      data: {'email': email, 'password': password},
     );
 
-    if (response.user == null) {
-      throw const ServerException(
-        'Sign in failed: Session could not be created.',
-      );
-    }
+    await tokenStorage.saveToken(accessToken: response.data['access_token']);
 
-    // Pull the associated unique username on login from the profiles table.
-    final profileData = await supabaseClient
-        .from('profiles')
-        .select('username')
-        .eq('id', response.user!.id)
-        .single(); // Assumes clean 1:1 user-to-profile database schema architecture mapping rules.
-
-    return AppUserModel.fromJson({
-      'id': response.user!.id,
-      'email': response.user!.email ?? '',
-      'username': profileData['username'] ?? '',
-    });
+    return AppUserModel.fromJson(response.data);
   }
 
   @override
   Future<void> signOut() async {
-    try {
-      // Informs the remote engine to immediately drop access token validations for this client device.
-      await supabaseClient.auth.signOut();
-    } catch (e) {
-      throw ServerException(e.toString());
-    }
+    await tokenStorage.clearTokens();
   }
 
   @override
   Future<AppUserModel?> getCurrentUser() async {
     try {
       // Evaluates immediate local cache checks using memory signatures.
-      final sessionUser = supabaseClient.auth.currentUser;
+      final sessionUser = sessionStorage.userId;
       if (sessionUser == null) {
         return null;
       } // Returns null smoothly if no user token session
       // footprint is recorded.
 
-      // Restore user unique username along with cache credentials checkout.
-      final profileData = await supabaseClient
-          .from('profiles')
-          .select('username')
-          .eq('id', sessionUser.id)
-          .single();
-
       return AppUserModel.fromJson({
-        'id': sessionUser.id,
-        'email': sessionUser.email ?? '',
-        'username': profileData['username'] ?? '',
+        'id': sessionUser,
+        'email': '',
+        'username': '',
       });
     } catch (e) {
       throw ServerException(e.toString());
