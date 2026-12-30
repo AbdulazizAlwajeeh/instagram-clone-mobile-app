@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:yemengram/core/network/dio_client.dart';
 import 'package:yemengram/core/posts/domain/usecases/add_comment.dart';
 import 'package:yemengram/core/posts/domain/usecases/get_post_comments.dart';
+import 'package:yemengram/core/storage/oci_storage.dart';
 import 'package:yemengram/core/storage/session_storage.dart';
 import 'package:yemengram/core/storage/token_storage.dart';
 import 'package:yemengram/features/auth/data/datasources/auth_remote_data_source.dart';
@@ -126,6 +127,10 @@ Future<void> initDependencies() async {
     () => DioClient(serviceLocator<TokenStorage>()),
   );
 
+  serviceLocator.registerFactory<OciStorage>(
+    () => OciStorage(serviceLocator<DioClient>()),
+  );
+
   // Initialize Global Core User Session tracking state machine
   serviceLocator.registerLazySingleton(
     () => CurrentUserCubit(serviceLocator<SessionStorage>()),
@@ -213,7 +218,10 @@ void _initProfile() {
   serviceLocator
     // Data Source
     ..registerFactory<ProfileRemoteDataSource>(
-      () => ProfileRemoteDataSourceImpl(serviceLocator<SupabaseClient>()),
+      () => ProfileRemoteDataSourceImpl(
+        serviceLocator<DioClient>(),
+        serviceLocator<OciStorage>(),
+      ),
     )
     // Repository
     ..registerFactory<ProfileRepository>(
