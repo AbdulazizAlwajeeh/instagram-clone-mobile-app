@@ -1,10 +1,14 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:yemengram/core/network/dio_client.dart';
 import 'package:yemengram/core/posts/domain/usecases/add_comment.dart';
 import 'package:yemengram/core/posts/domain/usecases/get_post_comments.dart';
+import 'package:yemengram/core/storage/session_storage.dart';
+import 'package:yemengram/core/storage/token_storage.dart';
 import 'package:yemengram/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:yemengram/features/auth/data/datasources/auth_remote_data_source_impl.dart';
 import 'package:yemengram/features/auth/data/repositories/auth_repository_impl.dart';
@@ -104,8 +108,28 @@ Future<void> initDependencies() async {
   // Register global Supabase client singleton
   serviceLocator.registerLazySingleton(() => supabase.client);
 
+  serviceLocator.registerLazySingleton<SessionStorage>(
+    () => SessionStorage(serviceLocator<SharedPreferences>()),
+  );
+
+  // Register FlutterSecureStorage
+  serviceLocator.registerLazySingleton<FlutterSecureStorage>(
+    () => const FlutterSecureStorage(),
+  );
+
+  final tokenStorage = TokenStorage(serviceLocator<FlutterSecureStorage>());
+  await tokenStorage.init();
+  serviceLocator.registerSingleton<TokenStorage>(tokenStorage);
+
+  // Register DioClient
+  serviceLocator.registerLazySingleton<DioClient>(
+    () => DioClient(serviceLocator<TokenStorage>()),
+  );
+
   // Initialize Global Core User Session tracking state machine
-  serviceLocator.registerLazySingleton(() => CurrentUserCubit());
+  serviceLocator.registerLazySingleton(
+    () => CurrentUserCubit(serviceLocator<SessionStorage>()),
+  );
 
   // Initialize Core Theme engine dependencies
   _initTheme();

@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:yemengram/core/storage/session_storage.dart';
 import '../../domain/entities/app_user.dart';
 
 part 'current_user_state.dart';
@@ -9,7 +10,8 @@ part 'current_user_state.dart';
 /// across almost all features to update the UI or guard routes.
 class CurrentUserCubit extends Cubit<CurrentUserState> {
   /// Initializes the Cubit with an unauthenticated [CurrentUserInitial] state.
-  CurrentUserCubit() : super(const CurrentUserInitial());
+  CurrentUserCubit(this.session) : super(const CurrentUserInitial());
+  SessionStorage session;
 
   /// Updates the global session state with the authenticated user data.
   ///
@@ -19,6 +21,7 @@ class CurrentUserCubit extends Cubit<CurrentUserState> {
     if (user == null) {
       emit(const CurrentUserInitial());
     } else {
+      session.setUserId(user.id);
       emit(CurrentUserLoggedIn(user));
     }
   }
@@ -27,6 +30,7 @@ class CurrentUserCubit extends Cubit<CurrentUserState> {
   ///
   /// Reverts the application back to the unauthenticated [CurrentUserInitial] state (e.g., during logout).
   void clearUser() {
+    session.clearSession();
     emit(const CurrentUserInitial());
   }
 }
