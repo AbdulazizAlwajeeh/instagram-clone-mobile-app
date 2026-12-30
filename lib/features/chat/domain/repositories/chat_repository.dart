@@ -8,14 +8,17 @@ import '../entities/message.dart';
 /// Serves as the functional bridge between the Domain business rules and the Data
 /// infrastructure layers, isolating entities from direct database dependencies.
 abstract class ChatRepository {
-  /// Retrieves a real-time reactive stream of all active 1-on-1 chats for the authenticated user.
+  /// Retrieves the initial snapshot of all active 1-on-1 chats for the authenticated user.
   ///
-  /// The stream automatically filters and builds [Chat] components by identifying
-  /// the secondary participant relative to the current logged-in user session.
+  /// Returns a [Failure] on the left side if the request fails,
+  /// or a [List<Chat>] on the right side.
+  Future<Either<Failure, List<Chat>>> getAllChats();
+
+  /// Subscribes to real-time updates for individual [Chat] conversations (e.g., new last message or unread count).
   ///
   /// Returns a [Failure] on the left side if the stream cannot be initialized,
-  /// or a [Stream] of [List<Chat>] on the right side.
-  Future<Either<Failure, Stream<List<Chat>>>> watchAllChats();
+  /// or a [Stream] of individual [Chat] updates on the right side.
+  Future<Either<Failure, Stream<List<Chat>>>> watchChatUpdates();
 
   /// Establishes or retrieves an existing chat conversation with another specific user.
   ///
@@ -26,13 +29,17 @@ abstract class ChatRepository {
   /// Returns a [Failure] on the left side, or the active [Chat] on the right side.
   Future<Either<Failure, Chat>> getOrCreateChat(String targetUserId);
 
-  /// Retrieves a real-time reactive stream of message logs within a specific chat conversation.
+  /// Retrieves the initial chronological message history within a specific chat conversation.
   ///
-  /// The resulting history is sequentially ordered by creation timeline vectors to ensure
-  /// contextual layout alignment within chronological bubble view grids.
+  /// Returns a [Failure] on the left side, or a [List<Message>] on the right side.
+  Future<Either<Failure, List<Message>>> getMessages(String chatId);
+
+  /// Subscribes to real-time incoming [Message] events within a specific chat conversation.
   ///
-  /// Returns a [Failure] on the left side, or a [Stream] of [List<Message>] on the right side.
-  Future<Either<Failure, Stream<List<Message>>>> watchMessages(String chatId);
+  /// Returns a [Failure] on the left side, or a [Stream] of individual [Message] items on the right side.
+  Future<Either<Failure, Stream<List<Message>>>> watchIncomingMessages(
+    String chatId,
+  );
 
   /// Dispatches a textual message transaction from the authenticated session context.
   ///

@@ -16,8 +16,8 @@ import 'chat_state.dart';
 /// Subscribes to real-time database streams and dispatches atomic user actions, translating
 /// business use-case outcomes into immutable UI presentation layer state vectors.
 class ChatBloc extends Bloc<ChatEvent, ChatState> {
-  final WatchAllChats _watchAllChats;
-  final WatchMessages _watchMessages;
+  final WatchChatUpdates _watchChatUpdates;
+  final WatchIncomingMessages _watchIncomingMessages;
   final SendMessage _sendMessage;
   final MarkMessagesAsRead _markMessagesAsRead;
   final GetOrCreateChat _getOrCreateChat;
@@ -28,13 +28,13 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
   /// Creates a concrete, fully bounded instance of [ChatBloc].
   ChatBloc({
-    required WatchAllChats watchAllChats,
-    required WatchMessages watchMessages,
+    required WatchChatUpdates watchAllChats,
+    required WatchIncomingMessages watchMessages,
     required SendMessage sendMessage,
     required MarkMessagesAsRead markMessagesAsRead,
     required GetOrCreateChat getOrCreateChat,
-  }) : _watchAllChats = watchAllChats,
-       _watchMessages = watchMessages,
+  }) : _watchChatUpdates = watchAllChats,
+       _watchIncomingMessages = watchMessages,
        _sendMessage = sendMessage,
        _markMessagesAsRead = markMessagesAsRead,
        _getOrCreateChat = getOrCreateChat,
@@ -57,18 +57,22 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     // Cancel any pre-existing chat list subscription channels
     await _chatListSubscription?.cancel();
 
-    final result = await _watchAllChats(NoParams());
-
-    result.fold((failure) => emit(ChatFailure(failure.message)), (stream) {
+    // Subscribe to individual live chat updates from Socket.IO
+    final streamResult = await _watchChatUpdates(NoParams());
+    streamResult.fold((failure) => emit(ChatFailure(failure.message)), (
+      stream,
+    ) {
       _chatListSubscription = stream.listen(
-        (chats) => add(ChatListUpdated(chats)),
+        (updatedChat) => add(ChatListUpdated(updatedChat)),
       );
     });
   }
 
   void _onListUpdated(ChatListUpdated event, Emitter<ChatState> emit) {
     if (state is ChatLoaded) {
-      emit((state as ChatLoaded).copyWith(chats: event.chats));
+      final currentState = state as ChatLoaded;
+
+      emit(currentState.copyWith(chats: event.chats));
     } else {
       emit(ChatLoaded(chats: event.chats));
     }
@@ -102,9 +106,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       );
     }
 
-    final result = await _watchMessages(event.chatId);
-
-    await result.fold(
+    // Subscribe to single incoming live messages from Socket.IO
+    final streamResult = await _watchIncomingMessages(event.chatId);
+    await streamResult.fold(
       (failure) async {
         if (state is ChatLoaded) {
           emit((state as ChatLoaded).copyWith(errorMessage: failure.message));
@@ -114,9 +118,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       },
       (stream) async {
         await _messageCanvasSubscription?.cancel();
-
         _messageCanvasSubscription = stream.listen(
-          (messages) => add(ChatCanvasUpdated(messages)),
+          (newMessage) => add(ChatCanvasUpdated(newMessage)),
         );
       },
     );
@@ -124,7 +127,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
   void _onCanvasUpdated(ChatCanvasUpdated event, Emitter<ChatState> emit) {
     if (state is ChatLoaded) {
-      emit((state as ChatLoaded).copyWith(activeMessages: event.messages));
+      final currentState = state as ChatLoaded;
+
+      emit(currentState.copyWith(activeMessages: event.messages));
     }
   }
 

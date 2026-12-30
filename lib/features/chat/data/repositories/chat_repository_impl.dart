@@ -17,13 +17,17 @@ class ChatRepositoryImpl implements ChatRepository {
   const ChatRepositoryImpl(this._remoteDataSource);
 
   @override
-  Future<Either<Failure, Stream<List<Chat>>>> watchAllChats() async {
+  Future<Either<Failure, List<Chat>>> getAllChats() async {
+    // Stub
+    return Left(ServerFailure());
+  }
+
+  @override
+  Future<Either<Failure, Stream<List<Chat>>>> watchChatUpdates() async {
     try {
-      final chatStream = _remoteDataSource.watchAllChats();
-      // Casts the stream elements up from ChatModel lists to ChatEntity lists
-      final domainStream = chatStream.map(
-        (models) => models.map((model) => model as Chat).toList(),
-      );
+      final chatStream = _remoteDataSource.watchChatUpdates();
+      // Casts each incoming ChatModel up to a Chat entity
+      final domainStream = chatStream.map((model) => model);
       return Right(domainStream);
     } on ServerException catch (exception) {
       return Left(ServerFailure(exception.message));
@@ -45,15 +49,18 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<Either<Failure, Stream<List<Message>>>> watchMessages(
+  Future<Either<Failure, List<Message>>> getMessages(String chatId) async {
+    // Stub
+    return Left(ServerFailure());
+  }
+
+  @override
+  Future<Either<Failure, Stream<List<Message>>>> watchIncomingMessages(
     String chatId,
   ) async {
     try {
-      final messageStream = _remoteDataSource.watchMessages(chatId);
-      // Casts the stream elements up from MessageModel lists to MessageEntity lists
-      final domainStream = messageStream.map(
-        (models) => models.map((model) => model as Message).toList(),
-      );
+      final messageStream = _remoteDataSource.watchIncomingMessages(chatId);
+      final domainStream = messageStream.map((model) => model);
       return Right(domainStream);
     } on ServerException catch (exception) {
       return Left(ServerFailure(exception.message));
@@ -69,11 +76,7 @@ class ChatRepositoryImpl implements ChatRepository {
     required String content,
   }) async {
     try {
-      await _remoteDataSource.sendMessage(
-        chatId: chatId,
-        receiverId: receiverId,
-        content: content,
-      );
+      await _remoteDataSource.sendMessage(chatId: chatId, content: content);
       return const Right(unit);
     } on ServerException catch (exception) {
       return Left(ServerFailure(exception.message));

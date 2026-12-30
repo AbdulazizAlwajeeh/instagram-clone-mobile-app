@@ -372,8 +372,8 @@ void _initExplore() {
 
 void _initChat() {
   // 1. Remote Data Source Factory
-  serviceLocator.registerFactory<ChatRemoteDataSource>(
-    () => ChatRemoteDataSourceImpl(serviceLocator<SupabaseClient>()),
+  serviceLocator.registerLazySingleton<ChatRemoteDataSource>(
+    () => ChatRemoteDataSourceImpl(serviceLocator<DioClient>()),
   );
 
   // 2. Repository Implementation Factory
@@ -383,13 +383,13 @@ void _initChat() {
 
   // 3. Domain Use Case Factories
   serviceLocator.registerFactory(
-    () => WatchAllChats(serviceLocator<ChatRepository>()),
+    () => WatchChatUpdates(serviceLocator<ChatRepository>()),
   );
   serviceLocator.registerFactory(
     () => GetOrCreateChat(serviceLocator<ChatRepository>()),
   );
   serviceLocator.registerFactory(
-    () => WatchMessages(serviceLocator<ChatRepository>()),
+    () => WatchIncomingMessages(serviceLocator<ChatRepository>()),
   );
   serviceLocator.registerFactory(
     () => SendMessage(serviceLocator<ChatRepository>()),
@@ -403,8 +403,8 @@ void _initChat() {
   // clean state machine with pristine real-time stream subscription variables.
   serviceLocator.registerFactory(
     () => ChatBloc(
-      watchAllChats: serviceLocator<WatchAllChats>(),
-      watchMessages: serviceLocator<WatchMessages>(),
+      watchAllChats: serviceLocator<WatchChatUpdates>(),
+      watchMessages: serviceLocator<WatchIncomingMessages>(),
       sendMessage: serviceLocator<SendMessage>(),
       markMessagesAsRead: serviceLocator<MarkMessagesAsRead>(),
       getOrCreateChat: serviceLocator<GetOrCreateChat>(),

@@ -23,18 +23,18 @@ class MessageModel extends Message {
   factory MessageModel.fromJson(Map<String, dynamic> json) {
     return MessageModel(
       id: json['id'] as String,
-      chatId: json['conversation_id'] as String,
-      senderId: json['sender_id'] as String,
-      receiverId: json['receiver_id'] as String,
+      chatId: json['chatId'],
+      senderId: json['senderId'] as String,
+      receiverId: json['receiver_id'] as String? ?? '',
       content: json['content'] as String? ?? '',
       isRead: json['is_read'] as bool? ?? false,
-      createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String).toLocal()
+      createdAt: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'] as String).toLocal()
           : DateTime.now(),
     );
   }
 
-  /// Converts a new message payload into a JSON map ready for insertion into Supabase.
+  /// Converts a new message payload into a JSON map ready for insertion.
   ///
   /// Excludes properties like database-managed identification [id] or
   /// automatic timestamps to fulfill table write constraint schemas.
