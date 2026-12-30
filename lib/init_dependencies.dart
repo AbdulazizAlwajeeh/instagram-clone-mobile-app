@@ -1,9 +1,7 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:yemengram/core/network/dio_client.dart';
 import 'package:yemengram/core/posts/domain/usecases/add_comment.dart';
 import 'package:yemengram/core/posts/domain/usecases/get_post_comments.dart';
@@ -19,6 +17,8 @@ import 'package:yemengram/features/auth/domain/usecases/user_sign_in.dart';
 import 'package:yemengram/features/auth/domain/usecases/user_sign_up.dart';
 import 'package:yemengram/features/auth/domain/usecases/user_sign_out.dart';
 import 'package:yemengram/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:yemengram/features/chat/domain/usecases/get_all_chats.dart';
+import 'package:yemengram/features/chat/domain/usecases/get_messages.dart';
 import 'package:yemengram/features/profile/domain/usecases/follow_user.dart';
 import 'package:yemengram/features/profile/domain/usecases/unfollow_user.dart';
 import 'core/app_user/presentation/cubit/current_user_cubit.dart';
@@ -96,18 +96,6 @@ Future<void> initDependencies() async {
   // Initialize local key-value storage engine synchronously
   final sharedPreferences = await SharedPreferences.getInstance();
   serviceLocator.registerSingleton<SharedPreferences>(sharedPreferences);
-
-  // Load localized environment configuration variables
-  await dotenv.load(fileName: ".env");
-
-  // Initialize Supabase instance using loaded configuration
-  final supabase = await Supabase.initialize(
-    url: dotenv.get('SUPABASE_URL'),
-    publishableKey: dotenv.get('SUPABASE_ANON_KEY'),
-  );
-
-  // Register global Supabase client singleton
-  serviceLocator.registerLazySingleton(() => supabase.client);
 
   serviceLocator.registerLazySingleton<SessionStorage>(
     () => SessionStorage(serviceLocator<SharedPreferences>()),
@@ -371,7 +359,7 @@ void _initExplore() {
 }
 
 void _initChat() {
-  // 1. Remote Data Source Factory
+  // 1. Remote Data Source Singleton
   serviceLocator.registerLazySingleton<ChatRemoteDataSource>(
     () => ChatRemoteDataSourceImpl(serviceLocator<DioClient>()),
   );
@@ -384,6 +372,12 @@ void _initChat() {
   // 3. Domain Use Case Factories
   serviceLocator.registerFactory(
     () => WatchChatUpdates(serviceLocator<ChatRepository>()),
+  );
+  serviceLocator.registerFactory(
+    () => GetAllChats(serviceLocator<ChatRepository>()),
+  );
+  serviceLocator.registerFactory(
+    () => GetMessages(serviceLocator<ChatRepository>()),
   );
   serviceLocator.registerFactory(
     () => GetOrCreateChat(serviceLocator<ChatRepository>()),
@@ -420,7 +414,7 @@ void _initNotifications() {
           NotificationLocalDataSourceImpl(serviceLocator<FirebaseMessaging>()),
     )
     ..registerLazySingleton<NotificationRemoteDataSource>(
-      () => NotificationRemoteDataSourceImpl(serviceLocator<SupabaseClient>()),
+      () => NotificationRemoteDataSourceImpl(serviceLocator<DioClient>()),
     )
     // Repository
     ..registerLazySingleton<NotificationRepository>(

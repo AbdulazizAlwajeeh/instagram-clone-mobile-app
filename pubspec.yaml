@@ -39,7 +39,6 @@ dependencies:
   cupertino_icons: ^1.0.8
 
   # Backend & Infrastructure Only
-  supabase_flutter: ^2.8.0
   dio: ^5.7.0
   flutter_secure_storage: ^9.2.2
   socket_io_client: ^3.0.0
